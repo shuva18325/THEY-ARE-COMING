@@ -108,11 +108,20 @@
       else if (medic || L.pts > 0) { title = 'THE LONG ROAD'; text = `You hang up your weapons and drift between settlements. The medic waves from the bus window as Dave drives on without you. Some bonds don't survive the apocalypse. Wave ${w} — and you live to wonder what might have been.`; }
       else { title = 'THE LONE WANDERER'; text = `No partners, no ties — just you and the long grey road. You step off the bus alone, a legend nobody will believe. Wave ${w} cleared. The end… for now.`; }
       $('#endTitle').textContent = title; $('#endText').textContent = text;
-      const c = $('#endArt'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height);
-      x.save(); x.translate(romant ? 42 : 65, 92); x.scale(2.2, 2.2); T.Sprites.drawPlayerPortrait(x, G.gearColors(), eq.primary || eq.secondary); x.restore();
+      const c = $('#endArt'), x = c.getContext('2d'), k = c.width / 220;
+      x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, 220, 170); x.imageSmoothingEnabled = true;
+      // dawn sky over a quiet horizon
+      const sky = x.createLinearGradient(0, 0, 0, 170); sky.addColorStop(0, '#2a2440'); sky.addColorStop(0.55, '#c86a4a'); sky.addColorStop(0.75, '#f2b86a'); sky.addColorStop(1, '#3a2a1e');
+      x.fillStyle = sky; x.fillRect(0, 0, 220, 170);
+      const sun = x.createRadialGradient(110, 128, 0, 110, 128, 70); sun.addColorStop(0, 'rgba(255,240,190,0.95)'); sun.addColorStop(0.25, 'rgba(255,210,140,0.5)'); sun.addColorStop(1, 'rgba(255,200,120,0)');
+      x.fillStyle = sun; x.fillRect(0, 0, 220, 170);
+      x.fillStyle = '#2a1e18'; x.beginPath(); x.moveTo(0, 140); for (let i = 0; i <= 22; i++) x.lineTo(i * 10, 136 - Math.sin(i * 1.7) * 3 - (i % 3) * 2); x.lineTo(220, 170); x.lineTo(0, 170); x.fill();
+      const S = T.Sprites, gy = 160 - 25 * 2.35;
+      x.save(); x.translate(romant ? 82 : 110, gy); x.scale(2.35, 2.35); S.drawPlayerPortrait(x, G.gearColors(), romant ? null : (eq.primary || eq.secondary)); x.restore();
       if (romant) {
-        x.save(); x.translate(92, 60); x.scale(1.5, 1.5); T.Sprites.drawMedicPortrait(x); x.restore();
-        x.fillStyle = '#ff5a8a'; x.font = 'bold 18px monospace'; x.fillText('♥', 62, 40);
+        x.save(); x.translate(140, gy + 2); x.scale(2.25, 2.25); S.drawCompanionFigure(x, 'comp_medic', { blink: L.married }); x.restore();
+        x.save(); x.translate(111, 34); x.fillStyle = '#ff5a8a'; x.shadowColor = 'rgba(255,90,140,0.8)'; x.shadowBlur = 10;
+        x.beginPath(); x.moveTo(0, 6); x.bezierCurveTo(-10, -2, -6, -10, 0, -5); x.bezierCurveTo(6, -10, 10, -2, 0, 6); x.fill(); x.restore();
       }
       this.showScreen('ending');
     }
@@ -191,9 +200,9 @@
 
     // ---------------- CRAZY DAVE (shop merchant) ----------------
     renderDavePortrait(blink) {
-      const c = $('#davePortrait'); if (!c) return; const x = c.getContext('2d');
-      x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height);
-      x.save(); x.translate(c.width / 2, c.height / 2 + 8); x.scale(2.0, 2.0);
+      const c = $('#davePortrait'); if (!c) return; const x = c.getContext('2d'), k = c.width / 76;
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = true;
+      x.save(); x.scale(k, k); x.translate(38, 43); x.scale(1.62, 1.62);
       T.Sprites.drawDavePortrait(x, 0, this.daveEye, blink);
       x.restore();
     }
@@ -244,31 +253,36 @@
     }
 
     renderCharPreview() {
-      const c = $('#charPreview'); const x = c.getContext('2d');
-      x.imageSmoothingEnabled = false;
-      x.clearRect(0, 0, c.width, c.height);
-      // floor pad
-      x.fillStyle = '#171c14'; x.beginPath(); x.ellipse(c.width / 2, 250, 62, 13, 0, 0, T.TAU); x.fill();
+      const c = $('#charPreview'); const x = c.getContext('2d'), k = c.width / 220, S = T.Sprites;
+      x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, 220, 260); x.imageSmoothingEnabled = true;
+      // spotlit floor pad
+      const fl = x.createRadialGradient(110, 246, 0, 110, 246, 96); fl.addColorStop(0, 'rgba(120,150,95,0.28)'); fl.addColorStop(1, 'rgba(120,150,95,0)');
+      x.fillStyle = fl; x.beginPath(); x.ellipse(110, 246, 96, 16, 0, 0, T.TAU); x.fill();
+      const sp = x.createRadialGradient(110, 40, 0, 110, 120, 170); sp.addColorStop(0, 'rgba(255,245,220,0.10)'); sp.addColorStop(1, 'rgba(255,245,220,0)'); x.fillStyle = sp; x.fillRect(0, 0, 220, 260);
       const gear = this.G.gearColors();
       const eq = this.G.state.equipped;
+      // equipped partners stand behind the operative, slightly in shadow
+      (eq.companions || []).slice(0, 2).forEach((cid, i) => {
+        if (!S.drawCompanionFigure) return;
+        const off = document.createElement('canvas'); off.width = c.width; off.height = c.height; const ox = off.getContext('2d');
+        ox.setTransform(k, 0, 0, k, 0, 0); ox.translate(i ? 176 : 44, 236 - 25 * 2.5); ox.scale(2.5, 2.5);
+        S.drawCompanionFigure(ox, cid);
+        ox.setTransform(1, 0, 0, 1, 0, 0); ox.globalCompositeOperation = 'source-atop'; ox.fillStyle = 'rgba(10,14,10,0.26)'; ox.fillRect(0, 0, off.width, off.height);
+        x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(off, 0, 0); x.restore();
+      });
       x.save();
-      x.translate(c.width / 2, 150);
-      x.scale(4.4, 4.4);
-      T.Sprites.drawPlayerPortrait(x, gear, eq.primary || eq.secondary);
+      x.translate(110, 249 - 25 * 3.45);
+      x.scale(3.45, 3.45);
+      S.drawPlayerPortrait(x, gear, eq.primary || eq.secondary);
       x.restore();
-      // equipped companion stands beside the operative
+      // equipped pet sits at the front
       if (eq.pet && T.PETS[eq.pet]) {
         x.save();
-        x.translate(c.width / 2 + 56, 226);
+        x.translate(110 + 64, 238);
         x.scale(2.5, 2.5); x.rotate(Math.PI);
-        T.Sprites.drawPet(x, { def: T.PETS[eq.pet], animPhase: 1, bob: 0 });
+        S.drawPet(x, { def: T.PETS[eq.pet], animPhase: 1, bob: 0 });
         x.restore();
       }
-      (eq.companions || []).slice(0, 2).forEach((cid, i) => {
-        x.save(); x.translate(30 + i * 30, 236); x.scale(2.1, 2.1);
-        T.Sprites.drawCompanion(x, { def: T.COMPANIONS[cid], x: 0, y: 0, walk: 0, moving: false, angle: 0 });
-        x.restore();
-      });
     }
 
     renderEquipSlots() {

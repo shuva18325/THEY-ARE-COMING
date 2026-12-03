@@ -138,6 +138,7 @@
       else if (h === 'helm_aztec' || c === 'chest_aztec') theme = 'aztec';
       return {
         skin: '#f3cda2', theme, hair: '#c2632e', helmetEquipped: !!eq.helmet,
+        helmetId: eq.helmet || null, chestId: eq.chest || null, legsId: eq.legs || null, bootsId: eq.boots || null, glovesId: eq.gloves || null,
         helmet: col('helmet', '#3a2a20'),
         chest: col('chest', '#3a4a3a'),
         legs: col('legs', '#2a3a55'),

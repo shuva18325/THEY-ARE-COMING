@@ -637,6 +637,7 @@
     const vg = (y0, y1, col) => { const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, sh2(col, 0.3)); gr.addColorStop(0.5, col); gr.addColorStop(1, sh2(col, -0.42)); return gr; };
     const SPH = T.FX && T.FX.sphere();
     const shadeAt = (cx, cy, r) => { if (!SPH) return; ctx.save(); ctx.translate(cx, cy); if (flip) ctx.scale(1, -1); ctx.rotate(-(c.angle || 0)); ctx.drawImage(SPH, -r, -r, r * 2, r * 2); ctx.restore(); };
+    { const rc = ({ medic: '47,174,78', engineer: '255,140,40', soldier: '170,190,110' })[kind] || '200,200,200'; ctx.save(); ctx.translate(c.x, c.y); ctx.strokeStyle = 'rgba(' + rc + ',0.55)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(0, 1.5, 8.2, 6.4, 0, 0, T.TAU); ctx.stroke(); ctx.fillStyle = 'rgba(' + rc + ',0.10)'; ctx.fill(); ctx.restore(); }
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.angle || 0); if (flip) ctx.scale(1, -1);
     ctx.imageSmoothingEnabled = true; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const sd of [-1, 1]) { const fx = -0.3 + walk * sd * 2.8, fy = sd * 2.6; ell(fx, fy, 2.2, 1.35, OL); ell(fx, fy, 1.85, 1.05, P.boots); }
@@ -662,13 +663,38 @@
     const hx = 1.4;
     ell(hx, 0, 4.1, 3.9, OL); ctx.fillStyle = vg(-3.6, 3.6, P.skin); ctx.beginPath(); ctx.ellipse(hx, 0, 3.6, 3.4, 0, 0, TAU); ctx.fill();
     if (kind === 'medic') {
-      ctx.fillStyle = vg(-4, 4, P.hair); ctx.beginPath(); ctx.ellipse(hx - 0.5, 0, 3.7, 3.8, 0, Math.PI * 0.35, Math.PI * 1.65); ctx.closePath(); ctx.fill();
-      ell(hx - 4.4, 0, 1.6, 1.2, P.hair); ell(hx - 5.6, 0.3, 1.1, 0.9, sh2(P.hair, -0.15)); // ponytail
-      ctx.fillStyle = '#ffffff'; T.FX.rr(ctx, hx - 1.8, -1.6, 2.6, 3.2, 0.5); ctx.fillStyle = P.trim; ctx.fillRect(hx - 0.8, -0.8, 0.6, 1.6); ctx.fillRect(hx - 1.2, -0.3, 1.4, 0.6); // nurse cap
+      // long chestnut ponytail that swings as she runs, side-swept bangs, nurse cap with green cross
+      const sw = walk * 1.4;
+      ctx.fillStyle = OL; ctx.beginPath(); ctx.moveTo(hx - 2.6, -1.9); ctx.quadraticCurveTo(hx - 7.2, -1.6 + sw, hx - 9.6, 0.6 + sw * 1.4); ctx.quadraticCurveTo(hx - 7.0, 1.9 + sw, hx - 2.6, 1.9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = vg(-2, 2, '#7e4529'); ctx.beginPath(); ctx.moveTo(hx - 2.8, -1.4); ctx.quadraticCurveTo(hx - 6.8, -1.2 + sw, hx - 8.9, 0.6 + sw * 1.4); ctx.quadraticCurveTo(hx - 6.6, 1.4 + sw, hx - 2.8, 1.4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,180,0.35)'; ctx.lineWidth = 0.3; ctx.beginPath(); ctx.moveTo(hx - 3.2, -0.5); ctx.quadraticCurveTo(hx - 6.4, -0.4 + sw, hx - 8.2, 0.6 + sw * 1.4); ctx.stroke();
+      ctx.fillStyle = '#e8eef4'; ctx.beginPath(); ctx.ellipse(hx - 2.6, 0, 0.7, 1.2, 0, 0, TAU); ctx.fill(); // scrunchie
+      ctx.fillStyle = vg(-4, 4, '#7e4529'); ctx.beginPath(); ctx.ellipse(hx - 0.4, 0, 3.75, 3.85, 0, Math.PI * 0.3, Math.PI * 1.7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6a3820'; ctx.beginPath(); ctx.moveTo(hx + 1.4, -3.2); ctx.quadraticCurveTo(hx + 3.2, -2.2, hx + 2.6, -0.6); ctx.quadraticCurveTo(hx + 1.6, -1.6, hx + 0.6, -1.9); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,180,0.4)'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.ellipse(hx - 0.6, 0, 2.6, 2.7, 0, Math.PI * 0.75, Math.PI * 1.25); ctx.stroke();
+      ctx.fillStyle = OL; T.FX.rr(ctx, hx - 2.1, -1.9, 3.2, 3.8, 0.7); ctx.fillStyle = vg(-1.6, 1.6, '#ffffff'); T.FX.rr(ctx, hx - 1.85, -1.65, 2.7, 3.3, 0.55);
+      ctx.fillStyle = P.trim; ctx.fillRect(hx - 0.8, -0.95, 0.65, 1.9); ctx.fillRect(hx - 1.42, -0.32, 1.9, 0.65);
+    } else if (kind === 'soldier') {
+      // high-cut combat helmet: camo cover, NVG mount, rails, headset cups
+      ell(hx - 0.2, 0, 4.45, 4.35, OL);
+      ctx.fillStyle = vg(-4, 4, P.hat); ctx.beginPath(); ctx.ellipse(hx - 0.2, 0, 4.0, 3.9, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.ellipse(hx - 0.2, 0, 4.0, 3.9, 0, 0, TAU); ctx.clip();
+      ctx.fillStyle = 'rgba(36,42,22,0.55)'; for (const [bx, by, br] of [[-1.8, -1.6, 1.3], [0.8, 1.6, 1.5], [-2.6, 1.8, 1.0], [1.6, -2.4, 0.9], [-0.4, 0.2, 0.8]]) { ctx.beginPath(); ctx.arc(hx + bx, by, br, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = 'rgba(160,150,105,0.35)'; for (const [bx, by, br] of [[-0.6, -2.6, 0.8], [-2.8, -0.2, 0.7], [1.0, 0.0, 0.6]]) { ctx.beginPath(); ctx.arc(hx + bx, by, br, 0, TAU); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = '#20241a'; T.FX.rr(ctx, hx - 1.6, -4.5, 3.0, 1.1, 0.4); T.FX.rr(ctx, hx - 1.6, 3.4, 3.0, 1.1, 0.4); // rails
+      ctx.fillStyle = OL; T.FX.rr(ctx, hx + 2.6, -1.0, 1.9, 2.0, 0.4); ctx.fillStyle = '#3a4030'; T.FX.rr(ctx, hx + 2.8, -0.75, 1.4, 1.5, 0.3); // NVG mount
+      for (const sd of [-1, 1]) { ell(hx + 0.4, sd * 4.3, 1.5, 1.1, OL); ell(hx + 0.4, sd * 4.3, 1.15, 0.8, '#3a4234'); }
     } else {
-      ctx.fillStyle = vg(-4, 4, P.hat); ctx.beginPath(); ctx.ellipse(hx - 0.3, 0, 4.0, 4.0, 0, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill();
-      if (kind === 'engineer') { ctx.fillStyle = sh2(P.hat, -0.3); ctx.beginPath(); ctx.ellipse(hx + 1.6, 0, 1.0, 3.8, 0, -Math.PI / 2, Math.PI / 2); ctx.fill(); ctx.fillStyle = sh2(P.hat, 0.35); ctx.fillRect(hx - 3.2, -0.3, 4.4, 0.6); ctx.save(); ctx.globalCompositeOperation = 'lighter'; T.FX.drawLight(ctx, hx + 2.8, 0, 2.2, 'rgb(255,250,210)', 0.9); ctx.restore(); }
-      else { ctx.strokeStyle = 'rgba(20,24,14,0.55)'; ctx.lineWidth = 0.25; ctx.beginPath(); for (let i = -3; i <= 3; i++) { ctx.moveTo(hx - 3.4, i * 1.0); ctx.lineTo(hx + 0.8, i * 1.0 + 0.6); } ctx.stroke(); }
+      // hard hat with brim, ridge, goggles strap and a working headlamp
+      ell(hx - 0.1, 0, 4.9, 4.7, OL);
+      ctx.fillStyle = vg(-4.6, 4.6, sh2(P.hat, -0.1)); ctx.beginPath(); ctx.ellipse(hx - 0.1, 0, 4.5, 4.3, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = vg(-3.6, 3.6, P.hat); ctx.beginPath(); ctx.ellipse(hx - 0.4, 0, 3.6, 3.5, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = sh2(P.hat, 0.4); ctx.fillRect(hx - 3.6, -0.45, 6.4, 0.9);
+      ctx.strokeStyle = '#2a2622'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(hx - 0.4, 0, 3.0, 3.3, 0, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
+      ctx.fillStyle = '#4a4a50'; ctx.beginPath(); ctx.arc(hx + 2.4, -1.5, 0.75, 0, TAU); ctx.arc(hx + 2.4, 1.5, 0.75, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffb040'; ctx.beginPath(); ctx.arc(hx + 2.45, -1.5, 0.48, 0, TAU); ctx.arc(hx + 2.45, 1.5, 0.48, 0, TAU); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; T.FX.drawLight(ctx, hx + 3.6, 0, 2.4, 'rgb(255,250,210)', 0.9); ctx.restore();
     }
     ctx.fillStyle = '#1e2a3a'; ctx.beginPath(); ctx.ellipse(hx + 2.8, -1.0, 0.35, 0.42, 0, 0, TAU); ctx.ellipse(hx + 2.8, 1.0, 0.35, 0.42, 0, 0, TAU); ctx.fill();
     shadeAt(hx, 0, 4.3);
