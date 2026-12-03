@@ -175,21 +175,21 @@
 
   // ---------- ENVIRONMENTS + LIGHTING ----------
   T.ENVIRONMENTS = {
-    env_streets:    { name:'Ruined Streets',     ground:'#2a2c28', ground2:'#33352f', accent:'#454838', light:'day',    props:['car','barrier','rubble'] },
-    env_suburbs:    { name:'Destroyed Suburbs',  ground:'#3a342a', ground2:'#433c30', accent:'#5a4a32', light:'sunset', props:['fence','rubble','car'] },
-    env_highway:    { name:'Broken Highway',     ground:'#26282a', ground2:'#2e3033', accent:'#3a3d40', light:'fog',    props:['car','barrier','barrier'] },
-    env_fields:     { name:'Foggy Fields',       ground:'#2e3424', ground2:'#363d2a', accent:'#454d32', light:'fog',    props:['rubble','fence'] },
-    env_burning:    { name:'Burning District',   ground:'#2a2420', ground2:'#332a24', accent:'#5a3a24', light:'sunset', props:['fire','car','rubble','fire'] },
-    env_checkpoint: { name:'Military Checkpoint',ground:'#2c2e26', ground2:'#34362c', accent:'#454838', light:'day',    props:['barrier','sandbag','car','sandbag'] },
-    env_quarantine: { name:'Quarantine Zone',    ground:'#242c26', ground2:'#2c352e', accent:'#3a5a3a', light:'night',  props:['fence','barrier','tent'] },
+    env_streets:    { name:'Ruined Streets',     ground:'#2a2c28', ground2:'#33352f', accent:'#454838', light:'day',    props:['car','barrier','rubble'], mat:'city', weather:['dust'], grade:'rgba(110,140,175,0.18)' },
+    env_suburbs:    { name:'Destroyed Suburbs',  ground:'#3a342a', ground2:'#433c30', accent:'#5a4a32', light:'sunset', props:['fence','rubble','car'], mat:'suburb', weather:['leaves','dust'], grade:'rgba(255,150,80,0.22)' },
+    env_highway:    { name:'Broken Highway',     ground:'#26282a', ground2:'#2e3033', accent:'#3a3d40', light:'fog',    props:['car','barrier','barrier'], mat:'highway', weather:['fog','dust'], grade:'rgba(130,150,165,0.18)' },
+    env_fields:     { name:'Foggy Fields',       ground:'#2e3424', ground2:'#363d2a', accent:'#454d32', light:'fog',    props:['rubble','fence','fire'], mat:'field', weather:['fog'], grade:'rgba(140,175,120,0.18)' },
+    env_burning:    { name:'Burning District',   ground:'#2a2420', ground2:'#332a24', accent:'#5a3a24', light:'sunset', props:['fire','car','rubble','fire'], mat:'burnt', weather:['embers','ash'], grade:'rgba(255,110,40,0.26)' },
+    env_checkpoint: { name:'Military Checkpoint',ground:'#2c2e26', ground2:'#34362c', accent:'#454838', light:'day',    props:['barrier','sandbag','car','sandbag','barricade'], mat:'checkpoint', weather:['dust'], grade:'rgba(175,165,120,0.16)' },
+    env_quarantine: { name:'Quarantine Zone',    ground:'#242c26', ground2:'#2c352e', accent:'#3a5a3a', light:'night',  props:['fence','barrier','tent','fire'], mat:'quarantine', weather:['rain','fog'], grade:'rgba(70,150,125,0.2)' },
   };
 
   // ambient lighting presets: darkness alpha + color tint
   T.LIGHTING = {
-    day:    { dark:0.0,  tint:'rgba(255,240,210,0.04)' },
-    sunset: { dark:0.22, tint:'rgba(220,120,60,0.16)' },
-    fog:    { dark:0.30, tint:'rgba(150,160,150,0.22)', fog:true },
-    night:  { dark:0.55, tint:'rgba(30,40,80,0.20)' },
+    day:    { dark:0.0,  tint:'rgba(255,240,210,0.04)', amb:'rgb(255,250,240)', cone:false, sun:[0.55,0.75], shadowA:0.42 },
+    sunset: { dark:0.22, tint:'rgba(220,120,60,0.16)', amb:'rgb(224,168,138)', cone:true, sun:[0.95,0.42], shadowA:0.45 },
+    fog:    { dark:0.30, tint:'rgba(150,160,150,0.22)', fog:true, amb:'rgb(146,154,160)', cone:true, sun:[0.3,0.5], shadowA:0.26 },
+    night:  { dark:0.55, tint:'rgba(30,40,80,0.20)', amb:'rgb(58,66,106)', cone:true, sun:[0.2,0.35], shadowA:0.2 },
   };
 
   // ---------- STARTING STATE ----------

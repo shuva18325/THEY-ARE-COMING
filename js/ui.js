@@ -641,12 +641,14 @@
       $('#hud .hud-cash b').textContent = T.fmt(G.state.cash);
       $('#hudScore').textContent = T.fmt(G.score);
       // vitals
-      $('#hpFill').style.width = T.clamp(p.hp / p.maxHp * 100, 0, 100) + '%';
+      const hpPct = T.clamp(p.hp / p.maxHp * 100, 0, 100) + '%';
+      $('#hpFill').style.width = hpPct; $('#hpLag').style.width = hpPct;
+      $('#hpFill').parentNode.classList.toggle('crit', p.hp / p.maxHp < 0.3);
       $('#hpText').textContent = Math.ceil(p.hp) + '/' + p.maxHp;
       $('#armorFill').style.width = T.clamp(p.armor / 80 * 100, 0, 100) + '%';
       $('#armorText').textContent = 'ARMOR ' + p.armor;
       const sb = $('#shieldBar');
-      if (p.maxShield > 0) { sb.style.display = ''; $('#shieldFill').style.width = T.clamp(p.shield / p.maxShield * 100, 0, 100) + '%'; $('#shieldText').textContent = '🛡 ' + Math.ceil(p.shield) + '/' + p.maxShield; }
+      if (p.maxShield > 0) { sb.style.display = ''; const shPct = T.clamp(p.shield / p.maxShield * 100, 0, 100) + '%'; $('#shieldFill').style.width = shPct; $('#shieldLag').style.width = shPct; $('#shieldText').textContent = '🛡 ' + Math.ceil(p.shield) + '/' + p.maxShield; }
       else sb.style.display = 'none';
       $('#staFill').style.width = T.clamp(p.stamina / p.maxStamina * 100, 0, 100) + '%';
       // weapon
@@ -689,8 +691,8 @@
 
     waveBanner(text, sub) {
       const b = $('#waveBanner');
-      b.innerHTML = text + (sub ? `<span class="sub">${sub}</span>` : '');
-      b.classList.remove('hidden');
+      b.innerHTML = '<span class="main">' + text + '</span>' + (sub ? `<span class="sub">${sub}</span>` : '');
+      b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
       clearTimeout(this._wb);
       this._wb = setTimeout(() => b.classList.add('hidden'), 2200);
     }

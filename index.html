@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>THEY ARE COMING — Zombie Survival Shooter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -117,8 +120,8 @@
     </div>
     <div class="hud-bottom">
       <div class="hud-vitals">
-        <div class="bar shield" id="shieldBar" style="display:none"><div id="shieldFill" class="fill"></div><span id="shieldText">SHIELD</span></div>
-        <div class="bar hp"><div id="hpFill" class="fill"></div><span id="hpText">100/100</span></div>
+        <div class="bar shield" id="shieldBar" style="display:none"><div id="shieldLag" class="lag"></div><div id="shieldFill" class="fill"></div><span id="shieldText">SHIELD</span></div>
+        <div class="bar hp"><div id="hpLag" class="lag"></div><div id="hpFill" class="fill"></div><span id="hpText">100/100</span></div>
         <div class="bar armor"><div id="armorFill" class="fill"></div><span id="armorText">0</span></div>
         <div class="bar stamina"><div id="staFill" class="fill"></div><span>STAMINA</span></div>
       </div>
@@ -177,6 +180,8 @@
 <script src="js/utils.js"></script>
 <script src="js/data.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/art.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/particles.js"></script>
