@@ -525,7 +525,15 @@
       d.innerHTML = '';
       d.appendChild(el('h3', 'r-' + r, def.name + '<br>'));
       const tag = el('span', 'rarity-tag', rar.name); tag.style.background = rar.color; d.appendChild(tag);
-      const big = T.Sprites.icon(id, 96); big.className = 'big-preview'; d.appendChild(big);
+      const big = T.Sprites.showcase ? T.Sprites.showcase(id, 256, 118) : T.Sprites.icon(id, 96); big.className = 'big-preview'; d.appendChild(big);
+      if (kind === 'weapon') { // visual stat bars
+        const w = def, bars = w.fam === 'Melee'
+          ? [['DAMAGE', Math.sqrt(w.dmg / 700)], ['REACH', w.range / 100], ['SPEED', 1 - (w.swing || 0.5) / 0.9], ['KNOCKBACK', (w.kb || 0) / 340]]
+          : [['DAMAGE', Math.sqrt((w.dmg * (w.pellets || 1)) / 800)], ['FIRE RATE', (w.rpm || 60) / 1400], ['RANGE', (w.range || 500) / 1400], ['HANDLING', 1 - (w.recoil || 0) / 11]];
+        const sb = el('div', 'statbars');
+        bars.forEach(([k, v]) => { const pct = Math.round(T.clamp(v, 0.04, 1) * 100); const r = el('div', 'sbar'); r.innerHTML = `<span>${k}</span><i><b style="width:${pct}%;background:${rar.color}"></b></i>`; sb.appendChild(r); });
+        d.appendChild(sb);
+      }
       d.appendChild(el('div', 'desc', def.desc || ''));
       // stats
       this.statLines(id, kind).forEach(([k, v]) => { const s = el('div', 'stat'); s.innerHTML = `<span>${k}</span><b>${v}</b>`; d.appendChild(s); });
@@ -662,7 +670,7 @@
       else if (am) { ammoEl.textContent = am.mag + ' / ' + am.reserve; ammoEl.classList.toggle('low', am.mag <= w._mag * 0.25); }
       // gun icon
       const gc = $('#hudGun'); const gx = gc.getContext('2d'); gx.imageSmoothingEnabled = false; gx.clearRect(0, 0, gc.width, gc.height);
-      if (wid) { const g = T.Sprites.gun(wid); const sc = Math.min((gc.width - 8) / g.canvas.width, 3); gx.drawImage(g.canvas, (gc.width - g.canvas.width * sc) / 2, (gc.height - g.canvas.height * sc) / 2, g.canvas.width * sc, g.canvas.height * sc); }
+      if (wid) T.Sprites.drawGunFit(gx, wid, gc.width / 2, gc.height / 2, gc.width - 8, gc.height + 4);
     }
 
     updateBelt() {

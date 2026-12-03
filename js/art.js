@@ -364,7 +364,7 @@
     for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
     up.pop(); lo.pop(); return lo.concat(up);
   }
-  const HGT = { car: 11, barrier: 6, sandbag: 6, fence: 9, rubble: 3, fire: 7, tent: 13, barricade: 6 };
+  const HGT = { bus: 16, car: 11, barrier: 6, sandbag: 6, fence: 9, rubble: 3, fire: 7, tent: 13, barricade: 6 };
   function propShadows(g, props, sun, alpha) {
     g.save(); if (FX.canFilter) g.filter = 'blur(2.5px)';
     g.fillStyle = 'rgba(0,0,0,' + alpha + ')';
@@ -408,6 +408,57 @@
     x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   }
   const ART = {
+    bus(x, pr) { // Crazy Dave's survivor bus (front = +x)
+      const w = pr.w, h = pr.h, hw = w / 2, hh = h / 2, Y = '#d9a521';
+      x.fillStyle = '#0b0b0b';
+      for (const tx of [-hw * 0.62, -hw * 0.4, hw * 0.58]) { rr(x, tx - 4, -hh - 1.3, 8, 3.2, 1.2); rr(x, tx - 4, hh - 1.9, 8, 3.2, 1.2); }
+      x.fillStyle = '#070707'; rr(x, -hw - 0.8, -hh - 0.8, w + 1.6, h + 1.6, 4.6);
+      let g = x.createLinearGradient(0, -hh, 0, hh); g.addColorStop(0, sh(Y, 0.3)); g.addColorStop(0.5, Y); g.addColorStop(1, sh(Y, -0.45));
+      x.fillStyle = g; rr(x, -hw, -hh, w, h, 4.2);
+      // hood + grille
+      x.fillStyle = sh(Y, -0.14); rr(x, hw - 9.5, -hh + 1.4, 9.0, h - 2.8, 2.6);
+      x.fillStyle = 'rgba(255,255,255,0.12)'; rr(x, hw - 8.6, -hh + 2.6, 6.4, 2.2, 1);
+      x.fillStyle = '#1a1a1a'; for (let i = -3; i <= 3; i++) x.fillRect(hw - 1.6, i * 1.4 - 0.3, 1.2, 0.6);
+      // windshield
+      const gl = x.createLinearGradient(0, -hh, 0, hh); gl.addColorStop(0, '#2e4458'); gl.addColorStop(0.5, '#1a2836'); gl.addColorStop(1, '#0e161e');
+      x.fillStyle = gl; x.beginPath(); x.moveTo(hw - 9.8, -hh + 1.6); x.lineTo(hw - 12.8, -hh + 2.6); x.lineTo(hw - 12.8, hh - 2.6); x.lineTo(hw - 9.8, hh - 1.6); x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(220,235,255,0.4)'; x.lineWidth = 0.5; x.beginPath(); x.moveTo(hw - 10.4, -hh + 3); x.lineTo(hw - 12, -hh + 6.5); x.stroke();
+      x.strokeStyle = '#141414'; x.lineWidth = 0.5; x.beginPath(); x.moveTo(hw - 11.3, -hh + 2.2); x.lineTo(hw - 11.3, hh - 2.2); x.stroke();
+      // side windows (some boarded, some plated) + black body stripes
+      for (let px = -hw + 3.5, i = 0; px < hw - 15; px += 5.4, i++) for (const sd of [-1, 1]) {
+        const wy = sd < 0 ? -hh + 0.5 : hh - 2.2, kind = (i * 3 + (sd + 1)) % 7;
+        if (kind === 2) { x.fillStyle = '#7a5a36'; x.fillRect(px, wy, 4.2, 1.7); x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(px, wy + 0.8, 4.2, 0.2); }
+        else if (kind === 5) { x.fillStyle = '#6a6e74'; x.fillRect(px - 0.2, wy - 0.1, 4.6, 1.9); x.fillStyle = '#2a2a2a'; x.fillRect(px + 0.4, wy + 0.7, 0.4, 0.4); x.fillRect(px + 3.4, wy + 0.7, 0.4, 0.4); }
+        else { x.fillStyle = gl; x.fillRect(px, wy, 4.2, 1.7); x.fillStyle = 'rgba(200,220,240,0.25)'; x.fillRect(px + 0.3, wy + 0.2, 1.4, 0.4); }
+      }
+      x.fillStyle = '#121212'; x.fillRect(-hw + 2, -hh + 2.5, w - 14, 0.5); x.fillRect(-hw + 2, hh - 3.0, w - 14, 0.5);
+      // roof panel with ribs
+      g = x.createLinearGradient(0, -hh + 3, 0, hh - 3); g.addColorStop(0, sh(Y, 0.22)); g.addColorStop(1, sh(Y, -0.2));
+      x.fillStyle = g; rr(x, -hw + 2.2, -hh + 3.4, w - 15.5, h - 6.8, 2);
+      x.strokeStyle = 'rgba(0,0,0,0.22)'; x.lineWidth = 0.35; x.beginPath(); for (let px = -hw + 6; px < hw - 14; px += 5.4) { x.moveTo(px, -hh + 3.6); x.lineTo(px, hh - 3.6); } x.stroke();
+      // painted roof sign
+      x.save(); x.font = 'bold 6px "Black Ops One", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = 'rgba(150,24,18,0.85)'; x.fillText("DAVE'S", -4, 0.4); x.restore();
+      // roof hatch + rack with supplies
+      x.fillStyle = sh(Y, -0.35); rr(x, 6, -3.2, 6, 6.4, 0.8); x.fillStyle = 'rgba(255,255,255,0.15)'; x.fillRect(6.4, -2.8, 5.2, 0.8);
+      x.strokeStyle = '#3a3a3a'; x.lineWidth = 0.6; x.strokeRect(-hw + 4, -hh + 4.6, 16, h - 9.2);
+      x.fillStyle = '#7a5a36'; rr(x, -hw + 5, -hh + 5.2, 6, 5, 0.5); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(-hw + 5, -hh + 7.4, 6, 0.4);
+      x.fillStyle = '#111'; x.beginPath(); x.arc(-hw + 15, -hh + 7.8, 2.6, 0, Math.PI * 2); x.fill(); x.fillStyle = '#3a3a3a'; x.beginPath(); x.arc(-hw + 15, -hh + 7.8, 1.1, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#b02a1e'; rr(x, -hw + 5.4, hh - 9.6, 3, 4.4, 0.5); rr(x, -hw + 9, hh - 9.6, 3, 4.4, 0.5);
+      x.fillStyle = '#7a7a6a'; rr(x, -hw + 13, hh - 10, 6.4, 4.8, 1); x.fillStyle = 'rgba(160,40,40,0.5)'; for (let i = 0; i < 4; i++) x.fillRect(-hw + 13.6 + i * 1.5, hh - 10, 0.5, 4.8);
+      // welded armor plates
+      x.fillStyle = '#5c6066'; for (const px of [hw - 20, -hw + 22]) { x.fillRect(px, -hh - 0.4, 6, 1.4); x.fillRect(px, hh - 1, 6, 1.4); }
+      // spiked bull-bar
+      x.fillStyle = '#3c4046'; rr(x, hw + 0.2, -hh + 1, 2.2, h - 2, 0.8);
+      x.fillStyle = '#9aa0a8'; for (let i = -4; i <= 4; i++) { x.beginPath(); x.moveTo(hw + 2.2, i * 2.6 - 0.8); x.lineTo(hw + 5, i * 2.6); x.lineTo(hw + 2.2, i * 2.6 + 0.8); x.closePath(); x.fill(); }
+      // lights
+      x.fillStyle = '#fff4c8'; rr(x, hw - 1.4, -hh + 1.2, 1.4, 3, 0.5); rr(x, hw - 1.4, hh - 4.2, 1.4, 3, 0.5);
+      x.fillStyle = '#d02018'; rr(x, -hw + 0.2, -hh + 1.2, 1.2, 2.6, 0.5); rr(x, -hw + 0.2, hh - 3.8, 1.2, 2.6, 0.5);
+      x.fillStyle = '#ffa020'; for (const px of [-hw + 3, hw - 14]) { x.fillRect(px, -hh + 0.2, 1, 0.7); x.fillRect(px, hh - 0.9, 1, 0.7); }
+      // grime, rust, blood on the ram
+      grime(x, w, h, 14, 'rgba(60,40,20,0.28)'); grime(x, w, h, 6, 'rgba(140,60,20,0.3)');
+      x.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 5; i++) FX.drawPuff(x, hw + R(0, 4), R(-hh, hh), R(1.5, 3.5), 'rgba(110,10,10,0.6)'); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    },
     car(x, pr) {
       const w = pr.w, h = pr.h, hw = w / 2, hh = h / 2, burnt = !!pr.burnt;
       const col = pr._c || (pr._c = burnt ? PK(['#2a2420', '#3a2a22', '#262220']) : PK(['#7a2a26', '#2a4a6a', '#4a4a3e', '#5c5e60', '#cfcbbf', '#3a5a3a', '#8a6a2a', '#1e2a3a']));
@@ -576,8 +627,7 @@
       this.props = [
         P('car', this.W * 0.27, this.H * 0.62, 34, 18, 0.42, { burnt: false, _c: '#1e2a3a', police: true }),
         P('car', this.W * 0.78, this.H * 0.3, 34, 18, -0.25, { burnt: true }),
-        P('barrier', this.W * 0.52, this.H * 0.78, 30, 11, 0.06),
-        P('barrier', this.W * 0.63, this.H * 0.8, 30, 11, -0.18),
+        P('bus', this.W * 0.56, this.H * 0.8, 74, 26, -0.06),
         P('sandbag', this.W * 0.14, this.H * 0.3, 26, 13, 0.3),
         P('fire', this.W * 0.42, this.H * 0.4, 16, 16, 0, { solid: false }),
         P('fire', this.W * 0.86, this.H * 0.72, 16, 16, 0, { solid: false }),
@@ -636,6 +686,8 @@
         L.light(lp.x, lp.y, 120, 'rgb(255,214,150)', 0.85 * fl);
       }
       for (const p of this.props) if (p.kind === 'fire') L.light(p.x, p.y, 105 + Math.sin(t * 13 + p.x) * 8, 'rgb(255,130,50)', 0.95);
+      const bus = this.props.find(p => p.kind === 'bus');
+      if (bus) { const c = Math.cos(bus.rot), sn = Math.sin(bus.rot); for (const sd of [-1, 1]) { const hx = bus.x + c * 38 - sn * sd * 9, hy = bus.y + sn * 38 + c * sd * 9; L.light(hx + c * 34, hy + sn * 34, 70, 'rgb(255,236,190)', 0.85); L.light(hx, hy, 16, 'rgb(255,250,220)', 1); } L.light(bus.x, bus.y, 50, 'rgb(255,200,120)', 0.4); }
       const cop = this.props[0], blink = Math.sin(t * 10) > 0;
       L.light(cop.x, cop.y, 90, blink ? 'rgb(255,40,40)' : 'rgb(40,80,255)', 0.85);
       for (const z of this.zs) L.light(z.x + Math.cos(z.angle) * z.def.r * 0.6, z.y + Math.sin(z.angle) * z.def.r * 0.6, 7, 'rgb(255,70,40)', 0.7);
@@ -645,6 +697,7 @@
       x.globalCompositeOperation = 'lighter';
       for (const p of this.props) if (p.kind === 'fire') { FX.flames(x, p.x, p.y, t + p.x, 1.1); x.globalCompositeOperation = 'lighter'; FX.drawLight(x, p.x, p.y, 46, 'rgb(255,120,40)', 0.28); }
       for (const lp of this.lamps) FX.drawLight(x, lp.x, lp.y, 30, 'rgb(255,220,160)', 0.35);
+      if (bus) { const c = Math.cos(bus.rot), sn = Math.sin(bus.rot); for (const sd of [-1, 1]) { FX.drawLight(x, bus.x + c * 38 - sn * sd * 9, bus.y + sn * 38 + c * sd * 9, 8, 'rgb(255,245,210)', 0.95); FX.drawLight(x, bus.x - c * 37 - sn * sd * 10, bus.y - sn * 37 + c * sd * 10, 4, 'rgb(255,40,30)', 0.8); } }
       FX.drawLight(x, cop.x - 3, cop.y - 2, 18, blink ? 'rgb(255,50,50)' : 'rgb(60,90,255)', 0.8);
       for (const z of this.zs) { const ex = z.x + Math.cos(z.angle) * z.def.r * 0.7, ey = z.y + Math.sin(z.angle) * z.def.r * 0.7; FX.drawLight(x, ex, ey, 3.5, 'rgb(255,80,40)', 0.9); }
       x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;

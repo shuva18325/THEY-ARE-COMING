@@ -26,7 +26,7 @@
       this.wave = 1; this.score = 0; this.kills = 0;
       this.zombies = []; this.bullets = []; this.traps = []; this.turrets = [];
       this.throwables = []; this.hazards = []; this.props = []; this.pets = []; this.fxArcs = []; this.shockwaves = [];
-      this.beam = null;
+      this.beam = null; this.trails = []; this.hitMark = null; this.hitStop = 0;
       this.damageFlash = 0; this.relicFlash = 0; this.meleeSlash = null;
       this.settings = { cheats: false, god: false, infAmmo: false, oneShot: false, startCash: 900 };
       this.ui = new T.UI(this);
@@ -211,6 +211,7 @@
         if (T.dist(x, y, this.arena.w / 2, this.arena.h / 2) < 140) { x += 180; }
         this.addProp(kind, x, y);
       }
+      this.addProp('bus', this.arena.w / 2 - 70, this.arena.h / 2 + 62); this.props[this.props.length - 1].rot = -0.12; // Dave's bus, parked at the stop
       this.bakeGround();                        // after props so their sun shadows get baked in
       this.weather.set(this.env.weather || []);
     }
@@ -219,7 +220,7 @@
       const dims = {
         car: [34, 18, true, '#3a3d40'], barrier: [30, 11, true, '#9a9a8a'], sandbag: [26, 13, true, '#7a6a4a'],
         fence: [34, 5, false, '#5a4a32'], rubble: [22, 16, false, '#6a6458'], fire: [16, 16, false, '#e07a2a'],
-        tent: [30, 22, false, '#3a5a3a'], barricade: [24, 10, true, '#6a5a3a'],
+        tent: [30, 22, false, '#3a5a3a'], barricade: [24, 10, true, '#6a5a3a'], bus: [74, 26, true, '#c8a020'],
       }[kind] || [20, 14, true, '#555'];
       const pr = { kind, x, y, w: dims[0], h: dims[1], solid: dims[2], dcol: dims[3], rot: T.chance(.5) ? 0 : T.rand(-0.3, 0.3) };
       if (kind === 'car' && this.env && (this.env.mat === 'burnt' || T.chance(0.15))) pr.burnt = true;
@@ -341,6 +342,7 @@
       let dt = (now - this.last) / 1000; this.last = now;
       if (dt > 0.05) dt = 0.05;
       this._dt = dt;
+      if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.12; } // impact freeze-frame
       if (this.mode === 'play') this.update(dt);
       this.render();
       T.Input.endFrame();
@@ -386,6 +388,9 @@
       if (this.damageFlash > 0) this.damageFlash -= dt;
       if (this.relicFlash > 0) this.relicFlash -= dt;
 
+      if (this.hitMark && (this.hitMark.t -= dt) <= 0) this.hitMark = null;
+      for (const b of this.bullets) if (b.dead && b.me && (b.type === 'rail' || b.type === 'lightning')) this.trails.push({ x1: b.ox, y1: b.oy, x2: b.x, y2: b.y, col: b.color, life: 0.35, max: 0.35, w: b.type === 'rail' ? 2.4 : 1.5 });
+      for (let i = this.trails.length - 1; i >= 0; i--) if ((this.trails[i].life -= dt) <= 0) this.trails.splice(i, 1);
       // cull
       this.zombies = this.zombies.filter(z => !z.dead);
       this.bullets = this.bullets.filter(b => !b.dead);
@@ -486,6 +491,8 @@
       this.glowPass(x);
       for (const pr of this.props) if (pr.kind === 'fire') T.FX.flames(x, pr.x, pr.y, this.t + pr.x * 0.1, 1);
       if (this.meleeSlash) this.drawSlash(x, this.meleeSlash);
+      this.drawLaserSight(x);
+      this.drawTrails(x);
       for (const b of this.bullets) b.draw(x);
       this.drawArcs(x);
       this.drawShockwaves(x);
@@ -499,7 +506,7 @@
       for (const z of this.zombies) z.drawHud(x);
       p.drawHud(x);
       this.particles.drawFloaters(x);
-      if (this.mode === 'play') this.drawReticle(x);
+      if (this.mode === 'play') { this.drawReticle(x); this.drawHitMarker(x); }
       // screen-space overlays
       x.setTransform(RES, 0, 0, RES, 0, 0);
       if (this.relicFlash > 0) { x.globalAlpha = Math.min(1, this.relicFlash * 0.9); x.fillStyle = '#dceaff'; x.fillRect(0, 0, VW, VH); x.globalAlpha = 1; }
@@ -532,6 +539,7 @@
       if (p.stats && p.stats.transformed) L.light(p.x, p.y, 100 + 10 * Math.sin(t * 8), 'rgb(150,210,255)', 0.85);
       if (p.charging) L.light(p.x, p.y, 30 + (p.exCharge || 0) * 70, 'rgb(255,220,120)', 0.4 + (p.exCharge || 0) * 0.5);
       for (const l of this.particles.lights) L.light(l.x, l.y, l.r * 1.7, l.col, T.clamp(l.life / l.max, 0, 1));
+      for (const pr of this.props) if (pr.kind === 'bus') { const c = Math.cos(pr.rot || 0), sn = Math.sin(pr.rot || 0); for (const sd of [-1, 1]) { const hx = pr.x + c * 38 - sn * sd * 9, hy = pr.y + sn * 38 + c * sd * 9; L.light(hx + c * 30, hy + sn * 30, 60, 'rgb(255,236,190)', 0.7); L.light(hx, hy, 16, 'rgb(255,250,220)', 0.9); } L.light(pr.x, pr.y, 46, 'rgb(255,200,120)', 0.35); }
       for (const pr of this.props) if (pr.kind === 'fire') L.light(pr.x, pr.y, 115 + Math.sin(t * 13 + pr.x) * 9 + Math.sin(t * 31) * 4, 'rgb(255,132,52)', 0.95);
       for (const h of this.hazards) L.light(h.x, h.y, h.r * 2.3, h.type === 'fire' ? 'rgb(255,120,40)' : 'rgb(120,200,60)', 0.65 * T.clamp(h.life / h.max, 0, 1));
       for (const tr of this.traps) { if (tr.def.effect === 'shock') L.light(tr.x, tr.y, tr.def.r * 1.5, 'rgb(90,190,255)', 0.35); else if (tr.def.effect === 'fire') L.light(tr.x, tr.y, tr.def.r * 2, 'rgb(255,120,40)', 0.6); }
@@ -551,6 +559,7 @@
       const FX = T.FX, t = this.t, p = this.player;
       x.save(); x.globalCompositeOperation = 'lighter';
       for (const l of this.particles.lights) FX.drawLight(x, l.x, l.y, l.r * 0.85, l.col, 0.42 * T.clamp(l.life / l.max, 0, 1));
+      for (const pr of this.props) if (pr.kind === 'bus') { const c = Math.cos(pr.rot || 0), sn = Math.sin(pr.rot || 0); for (const sd of [-1, 1]) FX.drawLight(x, pr.x + c * 38 - sn * sd * 9, pr.y + sn * 38 + c * sd * 9, 7, 'rgb(255,245,210)', 0.85); for (const sd of [-1, 1]) FX.drawLight(x, pr.x - c * 37 - sn * sd * 10, pr.y - sn * 37 + c * sd * 10, 4, 'rgb(255,40,30)', 0.7); }
       for (const pr of this.props) if (pr.kind === 'fire') FX.drawLight(x, pr.x, pr.y, 46, 'rgb(255,120,40)', 0.24 + 0.05 * Math.sin(t * 17));
       for (const h of this.hazards) if (h.type === 'fire') FX.drawLight(x, h.x, h.y, h.r * 1.25, 'rgb(255,110,30)', 0.32 * T.clamp(h.life / h.max, 0, 1));
       if (p.stats && p.stats.transformed) FX.drawLight(x, p.x, p.y, 34 + 4 * Math.sin(t * 8), 'rgb(150,210,255)', 0.35);
@@ -564,14 +573,61 @@
       x.restore(); x.globalAlpha = 1;
     }
     drawSlash(x, s) {
-      const a = T.clamp(s.life / s.max, 0, 1), k = 1 - a;
-      const col = s.fire ? '255,140,40' : (s.gold ? '255,220,120' : '230,240,255');
-      const r0 = s.range * 0.5, r1 = s.range * (0.94 + k * 0.12), sw = s.arc * (0.55 + k * 0.45);
+      const a = T.clamp(s.life / s.max, 0, 1), k = 1 - a, st = s.style || (s.fire ? 'fire' : s.gold ? 'gold' : 'slash');
+      if (st === 'saw') return;
+      const col = st === 'fire' ? '255,140,40' : (st === 'gold' || st === 'holy') ? '255,220,120' : st === 'electric' ? '120,200,255' : st === 'heavy' ? '255,236,210' : '230,240,255';
       x.save(); x.translate(s.x, s.y); x.rotate(s.a); x.globalCompositeOperation = 'lighter';
+      if (st === 'thrust') { // a piercing lunge streak
+        const len = s.range * (0.7 + k * 0.4), g = x.createLinearGradient(4, 0, len, 0);
+        g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(1, 'rgba(' + col + ',' + (0.85 * a) + ')');
+        x.fillStyle = g; x.beginPath(); x.moveTo(4, -2.2); x.lineTo(len, -0.4); x.lineTo(len + 4, 0); x.lineTo(len, 0.4); x.lineTo(4, 2.2); x.closePath(); x.fill();
+        x.restore(); return;
+      }
+      const heavy = st === 'heavy' || st === 'electric' || st === 'holy';
+      const r0 = s.range * (heavy ? 0.38 : 0.5), r1 = s.range * (0.94 + k * 0.14), sw = s.arc * (0.55 + k * 0.45);
       const g = x.createRadialGradient(0, 0, r0, 0, 0, r1);
-      g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(0.7, 'rgba(' + col + ',' + (0.3 * a) + ')'); g.addColorStop(1, 'rgba(' + col + ',' + (0.85 * a) + ')');
+      g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(0.7, 'rgba(' + col + ',' + ((heavy ? 0.42 : 0.3) * a) + ')'); g.addColorStop(1, 'rgba(' + col + ',' + (0.9 * a) + ')');
       x.fillStyle = g; x.beginPath(); x.arc(0, 0, r1, -sw, sw); x.arc(0, 0, r0, sw, -sw, true); x.closePath(); x.fill();
-      x.strokeStyle = 'rgba(255,255,255,' + (0.9 * a) + ')'; x.lineWidth = 1.1; x.beginPath(); x.arc(0, 0, r1, -sw, sw); x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,' + (0.9 * a) + ')'; x.lineWidth = heavy ? 1.8 : 1.1; x.beginPath(); x.arc(0, 0, r1, -sw, sw); x.stroke();
+      if (st === 'electric') { x.strokeStyle = 'rgba(180,230,255,' + a + ')'; x.lineWidth = 0.8; x.beginPath(); for (let i = 0; i <= 10; i++) { const aa = -sw + i / 10 * sw * 2, rr = r1 + (Math.random() - 0.5) * 6; i ? x.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr) : x.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr); } x.stroke(); }
+      x.restore();
+    }
+    drawTrails(x) { // lingering railgun / lightning-spear beams
+      if (!this.trails.length) { for (const b of this.bullets) if (b.me && b.type === 'rail') this._beamLine(x, b.ox, b.oy, b.x, b.y, b.color, 1, 2.4); return; }
+      for (const tr of this.trails) this._beamLine(x, tr.x1, tr.y1, tr.x2, tr.y2, tr.col, tr.life / tr.max, tr.w);
+      for (const b of this.bullets) if (b.me && b.type === 'rail') this._beamLine(x, b.ox, b.oy, b.x, b.y, b.color, 1, 2.4);
+    }
+    _beamLine(x, x1, y1, x2, y2, col, a, w) {
+      x.save(); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2);
+      x.strokeStyle = T.FX.rgba(col, 0.22 * a); x.lineWidth = w * 4; x.stroke();
+      x.strokeStyle = T.FX.rgba(col, 0.7 * a); x.lineWidth = w; x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,' + (0.8 * a) + ')'; x.lineWidth = w * 0.35; x.stroke();
+      x.restore();
+    }
+    drawLaserSight(x) { // snipers / crossbow / tesla project an aiming laser
+      if (this.mode !== 'play') return;
+      const p = this.player, id = p.curWeaponId(), w = T.WEAPONS[id];
+      if (!w || !(w.fam === 'Sniper' || id === 'spec_crossbow' || id === 'spec_rail') || p.reloading) return;
+      const g = T.Sprites.gun(id), d0 = 6 + g.len, ca = Math.cos(p.angle), sa = Math.sin(p.angle);
+      const x1 = p.x + ca * d0, y1 = p.y + sa * d0; let len = w.range;
+      for (const z of this.zombies) { const dx = z.x - x1, dy = z.y - y1, tt = dx * ca + dy * sa; if (tt <= 0 || tt > len) continue; if (Math.abs(dx * sa - dy * ca) < z.def.r) len = tt; }
+      const x2 = x1 + ca * len, y2 = y1 + sa * len, col = id === 'spec_rail' ? '120,210,255' : '255,40,30';
+      x.save(); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+      const gr = x.createLinearGradient(x1, y1, x2, y2); gr.addColorStop(0, 'rgba(' + col + ',0.55)'); gr.addColorStop(1, 'rgba(' + col + ',0.12)');
+      x.strokeStyle = gr; x.lineWidth = 0.6; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+      T.FX.drawLight(x, x2, y2, 4, 'rgb(' + col + ')', 0.9); x.restore();
+    }
+    drawHitMarker(x) {
+      const hm = this.hitMark; if (!hm) return;
+      const m = this.mouseWorld, k = T.clamp(hm.t / 0.16, 0, 1), s0 = hm.kill ? 4 : 3, s1 = (hm.kill ? 8.5 : 6.5) + (1 - k) * 1.5;
+      x.save(); x.lineCap = 'round';
+      for (let pass = 0; pass < 2; pass++) {
+        x.strokeStyle = pass ? (hm.kill ? 'rgba(255,60,50,' + k + ')' : hm.crit ? 'rgba(255,214,90,' + k + ')' : 'rgba(255,255,255,' + k + ')') : 'rgba(0,0,0,' + (0.6 * k) + ')';
+        x.lineWidth = pass ? (hm.kill ? 1.4 : 1) : 2.4; x.beginPath();
+        for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.moveTo(m.x + dx * s0 * 0.7, m.y + dy * s0 * 0.7); x.lineTo(m.x + dx * s1 * 0.7, m.y + dy * s1 * 0.7); }
+        x.stroke();
+      }
       x.restore();
     }
     drawArcs(x) {

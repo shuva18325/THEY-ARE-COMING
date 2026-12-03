@@ -158,6 +158,7 @@
   const CUT = {};
   FX.cutIcon = function (id, size) {
     const k = id + '@' + size; if (CUT[k]) return CUT[k];
+    const art = T.Sprites.iconArt && T.Sprites.iconArt(id, size); if (art) return (CUT[k] = art);
     const src = T.Sprites.icon(id, size), { c, x } = cv(size, size); x.drawImage(src, 0, 0);
     try {
       const im = x.getImageData(0, 0, size, size), d = im.data;

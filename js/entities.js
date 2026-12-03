@@ -28,6 +28,7 @@
       this.dead = false;
       this.hitSet = new Set();
       this.trail = [];
+      this.ox = x; this.oy = y; this.me = !!opt.me;
       this.color = ({ round: '#ffd24a', slug: '#ffcf6a', bolt: '#d8e0e8', flame: '#f2a23a', rail: '#9fe8ff', grenade: '#3a3d40', rocket: '#e8632a', lightning: '#bfeaff', fireball: '#ff8a2a', goldlight: '#ffe08a', excal: '#ffe9a8' })[this.type];
       this.acid = this.owner === 'zombie' && this.type === 'flame';
       this.r = this.width || ((this.type === 'grenade' || this.type === 'rocket' || this.type === 'fireball') ? 2.8 : ((this.type === 'rail' || this.type === 'lightning' || this.type === 'goldlight') ? 1.6 : 1.2));
@@ -48,7 +49,11 @@
       if (this.type === 'rocket' || this.type === 'fireball') { G.particles.fire(this.x, this.y, this.type === 'fireball' ? 2 : 1); if (this.type === 'rocket') G.particles.smoke(this.x, this.y, 1, 'rgba(80,75,68,0.5)'); }
       if ((this.type === 'lightning' || this.type === 'goldlight') && T.chance(0.5)) G.particles.spark(this.x, this.y, T.rand(0, T.TAU), 1, this.color);
       if (this.type === 'excal') { if (T.chance(0.8)) G.particles.spark(this.x + T.rand(-this.r, this.r), this.y + T.rand(-this.r, this.r), T.rand(0, T.TAU), 2, '#ffe9a8'); G.particles.light(this.x, this.y, this.r * 2, 'rgba(255,220,120,0.5)', 0.06); }
-      if (this.traveled > this.range) { this.dead = true; if (this.aoe) this.explode(G); return; }
+      if (this.traveled > this.range) {
+        this.dead = true; if (this.aoe) this.explode(G);
+        if (this.type === 'bolt' && G.groundCtx) { const g = G.groundCtx, a = Math.atan2(this.vy, this.vx); g.save(); g.translate(this.x, this.y); g.rotate(a); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-5, 0.6, 6, 0.7); g.fillStyle = '#8a7a5a'; g.fillRect(-6, -0.3, 6, 0.6); g.fillStyle = '#c83a2a'; g.fillRect(-6.2, -0.9, 1.6, 1.8); g.restore(); }
+        return;
+      }
       // arena bounds / props
       if (this.x < 0 || this.y < 0 || this.x > G.arena.w || this.y > G.arena.h) { this.dead = true; if (this.aoe) this.explode(G); return; }
       for (const pr of G.props) {
@@ -80,6 +85,8 @@
       const ang = Math.atan2(this.vy, this.vx);
       const res = z.takeDamage(this.dmg, ang, G, { ap: this.ap, fire: this.fire, crit: this.crit, kb: this.kb, gold: this.gold });
       this.hitSet.add(z.id);
+      G.particles.impact(this.x, this.y, ang, this.crit, res.deflected);
+      if (this.me) { G.hitMark = { t: 0.16, kill: z.dead, crit: this.crit }; if (z.dead && (this.crit || this.type === 'rail') && z.def.big) G.hitStop = Math.max(G.hitStop || 0, 0.04); }
       if (this.chain > 0) {
         let near = null, nd = 120 * 120;
         for (const o of G.zombies) { if (o.dead || this.hitSet.has(o.id)) continue; const d = T.dist2(this.x, this.y, o.x, o.y); if (d < nd) { nd = d; near = o; } }
@@ -557,6 +564,7 @@
       this.beltIndex = 0;
       this.trapIndex = 0;
       this.charge = null; this.overheat = false; // beam weapons
+      this.recoilRot = 0; this.swapAnim = 0; this.heat = 0; this.spinPhase = 0; this.reloadMax = 0; this.meleeRate = 6;
     }
     // called by game after stats computed; sets stats/gear/ammo
     initFromLoadout(stats, gear, ammo, eq) {
@@ -575,18 +583,27 @@
 
     swap(G) {
       const other = this.current === 'primary' ? 'secondary' : 'primary';
-      if (this.eq[other]) { this.current = other; this.heldGun = this.curWeaponId(); this.reloading = false; T.Audio.tone(300, 0.05, 'square', 0.08); }
+      if (this.eq[other]) { this.current = other; this.heldGun = this.curWeaponId(); this.reloading = false; this.swapAnim = 1; this.heat *= 0.5; T.Audio.tone(300, 0.05, 'square', 0.08); }
     }
     reload(G) {
       if (this.reloading) return;
       const id = this.curWeaponId(); const w = T.WEAPONS[id]; const am = this.ammo[id];
       if (!w || !am || am.mag >= w._mag || am.reserve <= 0) return;
-      this.reloading = true; this.reloadT = w.reload * this.reloadMul; T.Audio.reload();
+      this.reloading = true; this.reloadT = w.reload * this.reloadMul; this.reloadMax = this.reloadT; T.Audio.reload();
+      // drop the spent magazine / shells — they clatter to the ground and stay there
+      if (G && G.particles) {
+        const bx = this.x + Math.cos(this.angle) * 6, by = this.y + Math.sin(this.angle) * 6;
+        if (w.fam === 'Shotgun') { for (let i = 0; i < Math.min(3, Math.max(1, w._mag - am.mag)); i++) G.particles.casing(bx, by, this.angle, true); }
+        else if (w.beam || w.bullet === 'rail' || w.bullet === 'lightning' || w.goldLightning) G.particles.mag(bx, by, this.angle, 'cell');
+        else if (w.fam === 'LMG') G.particles.mag(bx, by, this.angle, 'box');
+        else if (w.bullet !== 'rocket' && w.bullet !== 'bolt' && w.bullet !== 'grenade' && w.bullet !== 'fireball' && w.bullet !== 'flame') G.particles.mag(bx, by, this.angle, 'mag');
+      }
     }
     finishReload() {
       const id = this.curWeaponId(); const w = T.WEAPONS[id]; const am = this.ammo[id];
       const need = w._mag - am.mag; const take = Math.min(need, am.reserve);
       am.mag += take; am.reserve -= take; this.reloading = false;
+      T.Audio.tone(1100, 0.03, 'square', 0.05); setTimeout(() => T.Audio.tone(760, 0.04, 'square', 0.05), 45); // rack/click
     }
     tryFire(G) {
       if (this.reloading || this.fireCd > 0) return;
@@ -604,8 +621,8 @@
       if (!inf) am.mag--;
       // MYTHICAL King Orb — golden lightning storm (no projectile)
       if (w.goldLightning) { this.fireGoldLightning(G, w); this.recoilKick = 2; return; }
-      const mx = this.x + Math.cos(this.angle) * (10 + (T.Sprites.gun(id).len)) - Math.sin(this.angle) * 0;
-      const my = this.y + Math.sin(this.angle) * (10 + (T.Sprites.gun(id).len));
+      const md = 7 + T.Sprites.gun(id).len - (this.recoilKick || 0);
+      const mx = this.x + Math.cos(this.angle) * md, my = this.y + Math.sin(this.angle) * md;
       const spreadRad = (w._spread * Math.PI / 180);
       const pellets = w.pellets || 1;
       const ap = w._ap, fire = w._fire;
@@ -613,27 +630,32 @@
         const sp = T.rand(-spreadRad, spreadRad) / 2 + T.rand(-spreadRad, spreadRad) / 2;
         const crit = T.chance(this.crit + (w.crit ? 0.0 : 0)) || (w.crit && T.chance(0.5));
         const dmg = w.dmg * (crit ? (w.crit || 2) : 1) * w._dmgMul * ((this.stats && this.stats.dmgMult) || 1);
-        G.bullets.push(new Bullet(mx, my, this.angle, w, { spread: sp, dmg, pierce: (w.pierce || 0) + (w._pierce || 0), range: w.range * w._rangeMul, spd: w.spd * w._spdMul, ap, fire, crit, chain: w.chain || 0, owner: 'player' }));
+        G.bullets.push(new Bullet(mx, my, this.angle, w, { spread: sp, dmg, pierce: (w.pierce || 0) + (w._pierce || 0), range: w.range * w._rangeMul, spd: w.spd * w._spdMul, ap, fire, crit, chain: w.chain || 0, owner: 'player', me: true }));
       }
-      G.particles.muzzle(mx, my, this.angle, w.fam === 'Shotgun' || w.fam === 'LMG' ? 1.4 : 1);
+      const mstyle = T.Sprites.muzzleStyle(w);
+      G.particles.muzzle(mx, my, this.angle, w.fam === 'Shotgun' ? 1.25 : w.fam === 'LMG' ? (w.spinup ? 0.95 : 1.1) : (w.fam === 'Pistol' ? 0.85 : 1), mstyle);
+      if (w.bullet === 'rocket' || w.bullet === 'fireball') G.particles.backblast(this.x - Math.cos(this.angle) * 9, this.y - Math.sin(this.angle) * 9, this.angle + Math.PI);
+      this.recoilRot = Math.min(0.55, (this.recoilRot || 0) + (w.recoil || 2) * 0.03);
+      if (w.auto && w.rpm >= 500) this.heat = Math.min(1.3, (this.heat || 0) + (w.spinup ? 0.007 : 0.018));
       if (w.bullet === 'lightning') { G.particles.smoke(mx, my, 3, 'rgba(190,200,210,0.45)'); G.particles.light(mx, my, 26, 'rgba(159,232,255,0.6)', 0.08); }
       this.recoilKick = Math.min(4, w.recoil * 0.6);
       this.kbx -= Math.cos(this.angle) * w.recoil * 0.7; this.kby -= Math.sin(this.angle) * w.recoil * 0.7;
       G.particles.shakeBy(w.recoil * 0.25);
       if (!w._silent) T.Audio.shot(w.fam); else T.Audio.tone(400, 0.04, 'square', 0.05);
       // ejected shell casing (lands and stays on the ground)
-      if (w.fam !== 'Special' || w.bullet === 'round') G.particles.casing(this.x + Math.cos(this.angle) * 6, this.y + Math.sin(this.angle) * 6, this.angle, w.fam === 'Shotgun');
+      if ((w.fam !== 'Special' && w.fam !== 'Mythical') || w.bullet === 'round') G.particles.casing(this.x + Math.cos(this.angle) * 9, this.y + Math.sin(this.angle) * 9, this.angle, w.fam === 'Shotgun');
     }
     fireGoldLightning(G, w) {
-      const mx = this.x + Math.cos(this.angle) * 12, my = this.y + Math.sin(this.angle) * 12;
-      G.particles.muzzle(mx, my, this.angle, 1.3);
+      const od = 4 + T.Sprites.gun(this.curWeaponId()).len, mx = this.x + Math.cos(this.angle) * od, my = this.y + Math.sin(this.angle) * od;
+      G.particles.muzzle(mx, my, this.angle, 1.2, 'energy'); G.particles.ring(mx, my, 14, 'rgba(255,224,138,0.8)', 0.25);
+      this.recoilRot = Math.min(0.4, (this.recoilRot || 0) + 0.12);
       G.particles.light(this.x, this.y, 50, 'rgba(255,220,120,0.7)', 0.18);
       const range = w.range, n = w.goldLightning || 6;
       const cands = G.zombies.filter(z => !z.dead && T.dist2(this.x, this.y, z.x, z.y) < range * range)
         .sort((a, b) => T.dist2(this.x, this.y, a.x, a.y) - T.dist2(this.x, this.y, b.x, b.y)).slice(0, n);
       if (!cands.length) { G.addArc(mx, my, mx + Math.cos(this.angle) * range, my + Math.sin(this.angle) * range, '#ffe08a'); }
       for (const z of cands) {
-        G.addArc(this.x, this.y - 4, z.x, z.y, '#ffe08a');
+        G.addArc(mx, my, z.x, z.y, '#ffe08a');
         z.takeDamage(w.dmg * w._dmgMul * ((this.stats && this.stats.dmgMult) || 1), T.angle(this.x, this.y, z.x, z.y), G, { ap: true, crit: T.chance(0.35) });
         G.particles.spark(z.x, z.y, 0, 8, '#ffe08a'); G.particles.light(z.x, z.y, 28, 'rgba(255,220,120,0.7)', 0.16);
       }
@@ -679,14 +701,16 @@
       const mx = this.x + Math.cos(this.angle) * 14, my = this.y + Math.sin(this.angle) * 14;
       G.bullets.push(new Bullet(mx, my, this.angle, { spd: 720, dmg, bullet: 'excal', range: 640, kb: 240 }, { owner: 'player', pierce: 9999, dmg, gold: true, ap: true, width: 16 + pow * 16 }));
       G.particles.muzzle(mx, my, this.angle, 1.6); G.particles.shakeBy(5 + pow * 4);
-      G.meleeSlash = { x: this.x, y: this.y, a: this.angle, arc: w.arc, range: w.range, life: 0.16, max: 0.16, gold: true };
+      G.meleeSlash = { x: this.x, y: this.y, a: this.angle, arc: w.arc, range: w.range, life: 0.2, max: 0.2, gold: true, style: 'holy' }; G.hitStop = 0.05 + pow * 0.05;
+      G.particles.ring(this.x, this.y, 30 + pow * 30, 'rgba(255,236,170,0.9)', 0.35);
       T.Audio.shot('Sniper'); T.Audio.melee();
     }
     doMelee(G) {
       if (this.meleeCd > 0) return;
       const id = this.eq.melee; if (!id) return; const w = T.WEAPONS[id];
       if (w.chargeMelee) return; // handled by charge/release in update()
-      this.meleeCd = w.swing; this.meleeAnim = 1; T.Audio.melee();
+      this.meleeCd = w.swing; this.meleeAnim = 1; this.meleeRate = 1 / Math.max(0.12, Math.min(0.4, w.swing * 0.8)); T.Audio.melee();
+      const style = T.Sprites.meleeStyle(id);
       if (w.lunge && Math.hypot(this.kbx, this.kby) < 140) { this.kbx += Math.cos(this.angle) * 320; this.kby += Math.sin(this.angle) * 320; G.particles.shakeBy(3); G.particles.light(this.x, this.y, 36, 'rgba(255,210,90,0.5)', 0.18); }
       let hit = false;
       const rng = w.range * (w.lunge ? 1.1 : 1);
@@ -702,8 +726,18 @@
         }
       }
       if (w.fire) for (let i = 0; i < 6; i++) { const fa = this.angle + T.rand(-w.arc, w.arc); G.particles.fire(this.x + Math.cos(fa) * rng * 0.7, this.y + Math.sin(fa) * rng * 0.7, 1); }
-      G.meleeSlash = { x: this.x, y: this.y, a: this.angle, arc: w.arc, range: rng, life: 0.12, max: 0.12, gold: w.goldKill, fire: w.fire };
-      if (hit) G.particles.shakeBy(w.lunge ? 4 : 2);
+      G.meleeSlash = { x: this.x, y: this.y, a: this.angle, arc: w.arc, range: rng, life: style === 'heavy' || style === 'electric' ? 0.18 : 0.13, max: style === 'heavy' || style === 'electric' ? 0.18 : 0.13, gold: w.goldKill, fire: w.fire, style };
+      if (hit) {
+        G.particles.shakeBy(w.lunge ? 4 : 2); G.hitMark = { t: 0.16, kill: false, crit: false };
+        const hx = this.x + Math.cos(this.angle) * rng * 0.7, hy = this.y + Math.sin(this.angle) * rng * 0.7;
+        if (style === 'heavy' || style === 'electric') { G.particles.ring(hx, hy, 26, style === 'electric' ? 'rgba(130,210,255,0.9)' : 'rgba(255,236,200,0.75)', 0.3); G.particles.dust(hx, hy, 6); G.particles.shakeBy(4); G.hitStop = Math.max(G.hitStop || 0, 0.06); }
+        if (style === 'electric') { // Mjolnir: thunder leaps to nearby dead
+          let n = 0; for (const z of G.zombies) { if (z.dead || n >= 3) continue; const dd = T.dist(hx, hy, z.x, z.y); if (dd < 130 && dd > 10) { G.addArc(hx, hy, z.x, z.y, '#9fd8ff'); z.takeDamage(w.dmg * 0.35 * (this.meleeMult || 1), T.angle(hx, hy, z.x, z.y), G, { ap: true }); n++; } }
+          G.particles.light(hx, hy, 60, 'rgba(140,210,255,0.9)', 0.2);
+        }
+        if (style === 'saw') { G.particles.spark(hx, hy, this.angle + Math.PI, 5, '#ffd27a'); G.particles.blood(hx, hy, this.angle, 6); }
+        if (style === 'slash' || style === 'fire' || style === 'holy' || style === 'gold') G.particles.spark(hx, hy, this.angle + Math.PI / 2, 4, style === 'fire' ? '#ffb24a' : '#ffffff');
+      }
     }
     useConsumable(G) {
       const id = this.belt[this.beltIndex]; if (!id) return;
@@ -749,7 +783,11 @@
       if (this.adren > 0) this.adren -= dt;
       if (this.recoilKick > 0) this.recoilKick = Math.max(0, this.recoilKick - dt * 30);
       if (this.meleeCd > 0) this.meleeCd -= dt;
-      if (this.meleeAnim > 0) this.meleeAnim = Math.max(0, this.meleeAnim - dt * 6);
+      if (this.meleeAnim > 0) this.meleeAnim = Math.max(0, this.meleeAnim - dt * (this.meleeRate || 6));
+      if (this.recoilRot > 0) this.recoilRot = Math.max(0, this.recoilRot - dt * (1.5 + this.recoilRot * 9));
+      if (this.swapAnim > 0) this.swapAnim = Math.max(0, this.swapAnim - dt * 5);
+      if (this.heat > 0) { this.heat = Math.max(0, this.heat - dt * (T.Input.firing ? 0.12 : 0.45)); if (this.heat > 0.6 && !T.Input.firing && T.chance(0.25)) { const hd = 4 + T.Sprites.gun(this.curWeaponId()).len; G.particles.smoke(this.x + Math.cos(this.angle) * hd, this.y + Math.sin(this.angle) * hd, 1, 'rgba(180,180,180,0.25)'); } }
+      this.spinPhase = (this.spinPhase || 0) + dt * (this.spinup || 0) * 24;
       if (this.fireCd > 0) this.fireCd -= dt;
       if (!T.Input.firing && this.spinup > 0) this.spinup = Math.max(0, this.spinup - dt * 0.6);
 
@@ -796,7 +834,7 @@
         }
       } else this.charging = false;
       // reload finish
-      if (this.reloading) { this.reloadT -= dt; if (this.reloadT <= 0) this.finishReload(); }
+      if (this.reloading) { this.reloadT -= dt; if (this.reloadT <= 0) this.finishReload(G); }
       // auto-reload when empty mag and not firing
       const id = this.curWeaponId(); const am = this.ammo[id];
       if (am && am.mag <= 0 && !this.reloading && am.reserve > 0) this.reload(G);

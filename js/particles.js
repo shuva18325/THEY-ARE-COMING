@@ -83,13 +83,45 @@
         this.add({ t: 'ember', add: true, x: x + T.rand(-3, 3), y, vx: T.rand(-18, 18), vy: T.rand(-55, -20), life: l, max: l, r: T.rand(0.6, 1.4), drag: 0.98 });
       }
     }
-    muzzle(x, y, dir, scale) {
-      scale = scale || 1;
-      this.add({ t: 'flash', add: true, x, y, vx: 0, vy: 0, life: 0.055, max: 0.055, r: 15 * scale * T.rand(0.85, 1.15), rot: dir + T.rand(-0.08, 0.08) });
-      this.add({ t: 'glow', add: true, x, y, vx: 0, vy: 0, life: 0.07, max: 0.07, r: 11 * scale, col: 'rgb(255,214,120)' });
-      for (let i = 0; i < 3; i++) { const a = dir + T.rand(-0.35, 0.35), s = T.rand(90, 200); this.add({ t: 'spark', add: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.1, max: 0.1, r: 0.7, col: '#ffe07a', drag: 0.9 }); }
-      this.light(x, y, 40 * scale, 'rgba(255,214,130,0.9)', 0.06);
-      this.add({ t: 'smoke', x: x + Math.cos(dir) * 3, y: y + Math.sin(dir) * 3, vx: Math.cos(dir) * 26 + T.rand(-5, 5), vy: Math.sin(dir) * 26 - 6, life: 0.6, max: 0.6, r: 1.8 * scale, grow: 10, col: 'rgba(150,140,120,0.32)', fade: true, drag: 0.93 });
+    muzzle(x, y, dir, scale, style) {
+      scale = scale || 1; style = style || 'rifle';
+      const flash = (r, rot, life) => this.add({ t: 'flash', add: true, x, y, vx: 0, vy: 0, life: life || 0.055, max: life || 0.055, r, rot });
+      const sparks = (n, spread, smin, smax, col) => { for (let i = 0; i < n; i++) { const a = dir + T.rand(-spread, spread), sp = T.rand(smin, smax); this.add({ t: 'spark', add: true, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.1, max: 0.1, r: 0.7, col: col || '#ffe07a', drag: 0.9 }); } };
+      const puff = (n, r, col) => { for (let i = 0; i < n; i++) this.add({ t: 'smoke', x: x + Math.cos(dir) * 3, y: y + Math.sin(dir) * 3, vx: Math.cos(dir + T.rand(-0.5, 0.5)) * T.rand(14, 34), vy: Math.sin(dir + T.rand(-0.5, 0.5)) * T.rand(14, 34) - 6, life: 0.7, max: 0.7, r: r * scale, grow: 10, col: col || 'rgba(150,140,120,0.32)', fade: true, drag: 0.93 }); };
+      if (style === 'fire') { this.light(x, y, 30, 'rgba(255,150,60,0.7)', 0.05); return; }
+      if (style === 'silent') { puff(1, 1.4, 'rgba(160,160,150,0.28)'); this.light(x, y, 12, 'rgba(255,220,150,0.4)', 0.04); return; }
+      if (style === 'energy') {
+        this.add({ t: 'glow', add: true, x, y, vx: 0, vy: 0, life: 0.09, max: 0.09, r: 13 * scale, col: 'rgb(150,225,255)' });
+        sparks(6, 0.8, 60, 200, '#bfeaff'); this.ring(x, y, 9 * scale, 'rgba(170,230,255,0.85)', 0.18);
+        this.light(x, y, 46 * scale, 'rgba(150,220,255,0.95)', 0.08); return;
+      }
+      let r = 15 * scale;
+      if (style === 'pistol') r = 11 * scale; else if (style === 'smg') r = 12 * scale * T.rand(0.8, 1.2);
+      else if (style === 'sniper') r = 24 * scale; else if (style === 'lmg') r = 17 * scale * T.rand(0.75, 1.25);
+      else if (style === 'shotgun') r = 19 * scale; else if (style === 'rocket') r = 21 * scale;
+      flash(r * T.rand(0.88, 1.12), dir + T.rand(-0.07, 0.07));
+      this.add({ t: 'glow', add: true, x, y, vx: 0, vy: 0, life: 0.07, max: 0.07, r: r * 0.75, col: style === 'rocket' ? 'rgb(255,170,80)' : 'rgb(255,214,120)' });
+      if (style === 'shotgun') { flash(r * 0.62, dir - 0.38); flash(r * 0.62, dir + 0.38); sparks(9, 0.55, 90, 230); puff(3, 2.4); }
+      else if (style === 'sniper') { flash(r * 0.42, dir + Math.PI / 2, 0.07); flash(r * 0.42, dir - Math.PI / 2, 0.07); this.ring(x, y, 11 * scale, 'rgba(255,232,190,0.7)', 0.22); sparks(4, 0.2, 160, 300); puff(2, 2.2); }
+      else if (style === 'rocket') { sparks(8, 0.5, 70, 180, '#ffb24a'); puff(4, 3, 'rgba(130,125,115,0.45)'); }
+      else { sparks(style === 'pistol' ? 2 : 3, 0.35, 90, 200); puff(1, 1.8); }
+      this.light(x, y, (style === 'sniper' || style === 'rocket' ? 56 : 40) * scale, 'rgba(255,214,130,0.9)', 0.06);
+    }
+    // spent magazine / box / energy cell that clatters to the ground (and stays)
+    mag(x, y, dir, kind) {
+      const a = dir + Math.PI / 2 * (T.chance(0.5) ? 1 : -1) * 0.6 + Math.PI * 0.15, s = T.rand(20, 45);
+      const col = kind === 'box' ? '#4e5638' : kind === 'cell' ? '#5fe0ff' : '#202226';
+      this.add({ t: 'mag', kind: kind || 'mag', x, y, z: 5, vz: T.rand(10, 30), g: 300, bounce: 1, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 3, max: 3, r: 1, col, rot: T.rand(0, Math.PI * 2), vr: T.rand(-10, 10), drag: 0.97 });
+    }
+    backblast(x, y, dir) {
+      for (let i = 0; i < 6; i++) { const a = dir + T.rand(-0.45, 0.45), sp = T.rand(40, 120), l = T.rand(0.5, 1.1); this.add({ t: 'smoke', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: l, max: l, r: T.rand(2.5, 4.5), grow: 14, col: 'rgba(170,160,145,0.42)', fade: true, drag: 0.9 }); }
+      this.add({ t: 'glow', add: true, x, y, vx: 0, vy: 0, life: 0.08, max: 0.08, r: 14, col: 'rgb(255,170,80)' });
+      for (let i = 0; i < 5; i++) { const a = dir + T.rand(-0.5, 0.5), sp = T.rand(80, 200); this.add({ t: 'spark', add: true, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.15, max: 0.15, r: 0.8, col: '#ffb24a', drag: 0.9 }); }
+      this.light(x, y, 40, 'rgba(255,170,80,0.8)', 0.08);
+    }
+    impact(x, y, dir, crit, deflected) {
+      this.add({ t: 'glow', add: true, x, y, vx: 0, vy: 0, life: crit ? 0.09 : 0.06, max: crit ? 0.09 : 0.06, r: crit ? 9 : 5, col: deflected ? 'rgb(220,235,255)' : 'rgb(255,226,180)' });
+      if (crit) { this.ring(x, y, 9, 'rgba(255,220,120,0.9)', 0.2); this.spark(x, y, dir, 3, '#ffd24a'); }
     }
     explosion(x, y, r, fire) {
       this.add({ t: 'glow', add: true, x, y, vx: 0, vy: 0, life: 0.12, max: 0.12, r: r * 1.1, col: 'rgb(255,236,190)' });
@@ -149,6 +181,7 @@
         g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.col; g.fillRect(-1, -0.45, 2, 0.9);
         g.fillStyle = 'rgba(255,240,200,0.55)'; g.fillRect(-1, -0.45, 2, 0.25); g.restore();
       } else if (p.t === 'acid') FX.splat(g, p.x, p.y, p.r * 1.3, null, 'rgba(110,170,40,0.45)');
+      else if (p.t === 'mag') { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); const w = p.kind === 'box' ? 3.2 : 2.6, h = p.kind === 'box' ? 2.2 : 1.1; g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-w / 2 + 0.3, -h / 2 + 0.4, w, h); g.fillStyle = p.col; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(-w / 2, -h / 2, w, h * 0.3); if (p.kind === 'mag') { g.fillStyle = '#c9a23f'; g.fillRect(w / 2 - 0.5, -h / 2 + 0.2, 0.4, h - 0.4); } g.restore(); }
       else if (p.t === 'debris') { g.globalAlpha = 0.85; g.fillStyle = p.col; g.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r); g.globalAlpha = 1; }
     }
     update(dt) {
@@ -193,6 +226,10 @@
           ctx.fillStyle = '#1a0606'; ctx.beginPath(); ctx.arc(p.x, y, p.r + 0.5, 0, TAU); ctx.fill();
           ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, y, p.r, 0, TAU); ctx.fill();
           ctx.fillStyle = 'rgba(255,210,200,0.28)'; ctx.beginPath(); ctx.arc(p.x - p.r * 0.3, y - p.r * 0.3, p.r * 0.4, 0, TAU); ctx.fill();
+        } else if (p.t === 'mag') {
+          ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); const w = p.kind === 'box' ? 3.2 : 2.6, h = p.kind === 'box' ? 2.2 : 1.1;
+          ctx.fillStyle = '#0a0a0a'; ctx.fillRect(-w / 2 - 0.3, -h / 2 - 0.3, w + 0.6, h + 0.6); ctx.fillStyle = p.col; ctx.fillRect(-w / 2, -h / 2, w, h);
+          ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(-w / 2, -h / 2, w, h * 0.3); ctx.restore();
         } else if (p.t === 'casing') {
           ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); ctx.fillStyle = p.col; ctx.fillRect(-1, -0.45, 2, 0.9);
           ctx.fillStyle = 'rgba(255,245,210,0.7)'; ctx.fillRect(-1, -0.45, 2, 0.28); ctx.restore();
